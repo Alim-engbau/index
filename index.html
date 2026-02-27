@@ -1,0 +1,579 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Зарплата за неделю</title>
+
+<style>
+  :root{
+    --bg:#0f172a;
+    --line:#334155;
+    --text:#ffffff;
+    --muted:#cbd5e1;
+  }
+
+  *{ box-sizing:border-box; }
+  body{
+    margin:0;
+    font-family:-apple-system, system-ui, Segoe UI, Roboto, Arial, sans-serif;
+    background:var(--bg);
+    color:var(--text);
+    padding:12px;
+    padding-bottom:calc(12px + env(safe-area-inset-bottom));
+  }
+
+  .wrap{ max-width:1100px; margin:0 auto; }
+
+  header{
+    display:flex;
+    align-items:flex-end;
+    justify-content:space-between;
+    gap:10px;
+    flex-wrap:wrap;
+    margin-bottom:10px;
+  }
+
+  h1{ margin:0; font-size:18px; }
+  .sub{ margin-top:4px; color:var(--muted); font-size:11px; line-height:1.25; }
+
+  .actions{ display:flex; gap:8px; align-items:center; }
+
+  button{
+    appearance:none;
+    border:none;
+    border-radius:10px;
+    padding:10px 12px;
+    font-weight:900;
+    cursor:pointer;
+    color:var(--text);
+    background:rgba(255,255,255,.08);
+  }
+  button:active{ transform:translateY(1px); }
+
+  .reset{
+    background:rgba(239,68,68,.18);
+    color:#ffe3e3;
+    border:1px solid rgba(239,68,68,.35);
+  }
+  .delete{
+    background:rgba(255,255,255,.08);
+    border:1px solid rgba(255,255,255,.12);
+    padding:8px 10px;
+    border-radius:10px;
+    font-weight:900;
+  }
+
+  .card{
+    background:linear-gradient(180deg, rgba(255,255,255,.06), rgba(255,255,255,.03));
+    border:1px solid rgba(255,255,255,.10);
+    border-radius:14px;
+    padding:10px;
+  }
+
+  /* ВАЖНО: без горизонтального скролла, все столбцы должны влезать */
+  .table-wrap{
+    overflow:hidden;
+    border-radius:12px;
+    background:rgba(0,0,0,.12);
+  }
+
+  table{
+    width:100%;
+    border-collapse:collapse;
+    table-layout:fixed; /* ключ */
+  }
+
+  /* ширины колонок, чтобы всё влезало */
+  col.c-name{ width:78px; }
+  col.c-day{ width:auto; }
+  col.c-total{ width:76px; }
+
+  th, td{
+    border:1px solid var(--line);
+    padding:4px;
+    text-align:right;
+    white-space:nowrap;
+    background:rgba(0,0,0,.06);
+    font-size:11px;
+    line-height:1.1;
+    overflow:hidden;
+    text-overflow:ellipsis;
+  }
+
+  thead th{
+    position:sticky;
+    top:0;
+    z-index:3;
+    background:rgba(17,28,53,.95);
+    backdrop-filter: blur(6px);
+    color:var(--muted);
+    font-size:11px;
+    font-weight:900;
+  }
+
+  th:first-child, td:first-child{
+    position:sticky;
+    left:0;
+    z-index:2;
+    text-align:left;
+    background:rgba(17,28,53,.95);
+    backdrop-filter: blur(6px);
+    font-weight:900;
+  }
+
+  /* ввод + знаки */
+  .cell-input{
+    display:flex;
+    align-items:center;
+    gap:4px;
+    justify-content:flex-end;
+  }
+  .cell-input .sign{
+    width:10px;
+    text-align:center;
+    font-weight:900;
+    opacity:.9;
+    flex:0 0 auto;
+  }
+  .cell-input .cur{
+    width:10px;
+    text-align:center;
+    opacity:.7;
+    font-weight:900;
+    flex:0 0 auto;
+  }
+
+  input{
+    width:100%;
+    min-width:0;
+    padding:4px 4px;
+    border-radius:9px;
+    border:1px solid rgba(255,255,255,.14);
+    background:rgba(255,255,255,.06);
+    color:var(--text);
+    outline:none;
+    font-size:16px; /* важно: iPhone не зумит при фокусе */
+    text-align:right;
+  }
+
+  .sumcell{ font-weight:900; color:#dbeafe; }
+
+  /* Разделитель "Снятие" */
+  tr.section th, tr.section td{
+    background:rgba(255,255,255,.08) !important;
+    color:var(--muted);
+    font-weight:900;
+  }
+  tr.section th{
+    text-transform:uppercase;
+    letter-spacing:.5px;
+  }
+
+  /* Минус-строки */
+  tr.minus th{ color:#ffd9d9; }
+  tr.minus .cell-input .sign{ color:#ffb4b4; }
+
+  /* Подсветка отрицательных сумм */
+  .neg{ color:#ffb4b4 !important; }
+  .pos{ color:#dbeafe !important; }
+
+  /* Архив */
+  .archive{ margin-top:14px; }
+  .archive h2{ margin:0 0 8px; font-size:15px; }
+  .archive-item{
+    background:rgba(255,255,255,.06);
+    border:1px solid rgba(255,255,255,.10);
+    border-radius:14px;
+    padding:10px;
+    margin-bottom:10px;
+  }
+  .archive-header{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    gap:8px;
+    margin-bottom:6px;
+  }
+  .archive-header span{
+    color:var(--muted);
+    font-size:11px;
+    line-height:1.2;
+  }
+  .pill{
+    display:inline-block;
+    padding:5px 8px;
+    border-radius:999px;
+    border:1px solid rgba(255,255,255,.12);
+    background:rgba(0,0,0,.12);
+    font-weight:900;
+    font-size:12px;
+  }
+
+  /* Анимация изменения итогов */
+  @keyframes pulse {
+    0%   { transform: scale(1);   filter: brightness(1); }
+    40%  { transform: scale(1.06); filter: brightness(1.25); }
+    100% { transform: scale(1);   filter: brightness(1); }
+  }
+  .pulse { animation: pulse 220ms ease-out; }
+
+  /* супер-компакт для очень маленьких айфонов */
+  @media (max-width: 390px){
+    body{ padding:10px; padding-bottom:calc(10px + env(safe-area-inset-bottom)); }
+    h1{ font-size:16px; }
+    .card{ padding:8px; border-radius:12px; }
+    th, td{ padding:3px; font-size:10px; }
+    col.c-name{ width:70px; }
+    col.c-total{ width:68px; }
+    input{ padding:3px 3px; }
+    .cell-input{ gap:3px; }
+    .cell-input .sign, .cell-input .cur{ width:9px; }
+    button{ padding:10px 10px; border-radius:10px; }
+  }
+
+  @media (max-width: 520px){
+    header{ align-items:flex-start; }
+    .actions{ width:100%; }
+    .actions button{ flex:1; padding:12px 12px; }
+  }
+</style>
+</head>
+
+<body>
+<div class="wrap">
+
+  <header>
+    <div>
+      <h1>Зарплата за неделю</h1>
+      <div class="sub">Ниже “Снятие” — суммы вычитаются. Ввод автоформатируется. Итоги показывают ₸.</div>
+    </div>
+    <div class="actions">
+      <button class="reset" type="button" id="btnReset">СБРОС</button>
+    </div>
+  </header>
+
+  <div class="card">
+    <div class="table-wrap">
+      <table id="mainTable">
+        <colgroup>
+          <col class="c-name">
+          <col class="c-day"><col class="c-day"><col class="c-day"><col class="c-day"><col class="c-day"><col class="c-day"><col class="c-day">
+          <col class="c-total">
+        </colgroup>
+
+        <thead>
+          <tr>
+            <th></th>
+            <th>Пн</th><th>Вт</th><th>Ср</th><th>Чт</th><th>Пт</th><th>Сб</th><th>Вс</th>
+            <th>Итого</th>
+          </tr>
+        </thead>
+
+        <tbody id="tbody"></tbody>
+
+        <tfoot>
+          <tr>
+            <th>Итого день</th>
+            <td class="sumcell" id="d0">0 ₸</td><td class="sumcell" id="d1">0 ₸</td><td class="sumcell" id="d2">0 ₸</td>
+            <td class="sumcell" id="d3">0 ₸</td><td class="sumcell" id="d4">0 ₸</td><td class="sumcell" id="d5">0 ₸</td><td class="sumcell" id="d6">0 ₸</td>
+            <td class="sumcell" id="weekTotal">0 ₸</td>
+          </tr>
+        </tfoot>
+      </table>
+    </div>
+  </div>
+
+  <section class="archive">
+    <h2>Архив</h2>
+    <div id="archiveList"></div>
+    <div id="archiveEmpty" style="color:var(--muted);font-size:12px;">Пока пусто.</div>
+  </section>
+
+</div>
+
+<script>
+  const ROWS = [
+    { label: "Каспи",    type: "plus"    },
+    { label: "Налич.",   type: "plus"    },
+    { label: "Снятие",   type: "section" },
+    { label: "Каспи",    type: "minus"   },
+    { label: "Налич.",   type: "minus"   }
+  ];
+
+  const tbody = document.getElementById("tbody");
+  const archiveList = document.getElementById("archiveList");
+  const archiveEmpty = document.getElementById("archiveEmpty");
+
+  const DRAFT_KEY = "salaryDraft_v4";
+  const ARCHIVE_KEY = "salaryArchive_v5";
+
+  function toNumber(v){
+    if (!v) return 0;
+    const cleaned = String(v).replace(/\s/g, "").replace(/[^0-9-]/g, "");
+    const n = Number(cleaned);
+    return Number.isFinite(n) ? n : 0;
+  }
+
+  function formatMoney(n){
+    const sign = n < 0 ? "-" : "";
+    const abs = Math.abs(Math.round(n));
+    const spaced = abs.toString().replace(/\B(?=(\d{3})+(?!\d))/g, " ");
+    return sign + spaced + " ₸";
+  }
+
+  function pulse(el){
+    if (!el) return;
+    el.classList.remove("pulse");
+    void el.offsetWidth;
+    el.classList.add("pulse");
+  }
+
+  function haptic(kind="light"){
+    try{
+      if (navigator.vibrate) navigator.vibrate(kind === "heavy" ? 25 : 10);
+    }catch{}
+  }
+
+  function buildTable(){
+    tbody.innerHTML = "";
+
+    ROWS.forEach((row, rIndex) => {
+      const tr = document.createElement("tr");
+      if (row.type === "section") tr.classList.add("section");
+      if (row.type === "minus") tr.classList.add("minus");
+
+      const th = document.createElement("th");
+      th.textContent = row.label;
+      tr.appendChild(th);
+
+      for (let d=0; d<7; d++){
+        const td = document.createElement("td");
+
+        if (row.type === "section"){
+          td.textContent = "—";
+          td.style.textAlign = "center";
+          td.style.color = "rgba(255,255,255,.35)";
+        } else {
+          const wrap = document.createElement("div");
+          wrap.className = "cell-input";
+
+          const sign = document.createElement("span");
+          sign.className = "sign";
+          sign.textContent = (row.type === "minus") ? "−" : "";
+
+          const input = document.createElement("input");
+          input.type = "text";
+          input.inputMode = "numeric";
+          input.pattern = "[0-9]*";
+          input.placeholder = "0";
+          input.autocomplete = "off";
+          input.spellcheck = false;
+          input.dataset.row = rIndex;
+          input.dataset.day = d;
+
+          // авто-формат во время ввода
+          input.addEventListener("input", (e) => {
+            const el = e.target;
+            const start = el.selectionStart ?? el.value.length;
+
+            let raw = el.value.replace(/\s/g, "");
+            raw = raw.replace(/[^0-9]/g, "");
+
+            const formatted = raw ? raw.replace(/\B(?=(\d{3})+(?!\d))/g, " ") : "";
+            el.value = formatted;
+
+            const diff = formatted.length - raw.length;
+            const nextPos = Math.max(0, Math.min(formatted.length, start + diff));
+            try{ el.setSelectionRange(nextPos, nextPos); }catch{}
+
+            recalc();
+            saveDraft();
+          });
+
+          const cur = document.createElement("span");
+          cur.className = "cur";
+          cur.textContent = "₸";
+
+          wrap.appendChild(sign);
+          wrap.appendChild(input);
+          wrap.appendChild(cur);
+          td.appendChild(wrap);
+        }
+
+        tr.appendChild(td);
+      }
+
+      const sum = document.createElement("td");
+      sum.className = "sumcell";
+      sum.dataset.rowSum = String(rIndex);
+      sum.textContent = "0 ₸";
+      tr.appendChild(sum);
+
+      tbody.appendChild(tr);
+    });
+  }
+
+  function getAllInputs(){
+    return Array.from(document.querySelectorAll("#mainTable input"));
+  }
+
+  function getSignedValue(rowIndex, day){
+    const row = ROWS[rowIndex];
+    if (row.type === "section") return 0;
+
+    const el = document.querySelector(`input[data-row='${rowIndex}'][data-day='${day}']`);
+    const val = toNumber(el?.value);
+
+    return (row.type === "minus") ? -val : val;
+  }
+
+  function recalc(){
+    let week = 0;
+
+    // суммы по строкам
+    ROWS.forEach((row, rIndex) => {
+      let rowSum = 0;
+      for (let d=0; d<7; d++) rowSum += getSignedValue(rIndex, d);
+
+      const cell = document.querySelector(`[data-row-sum="${rIndex}"]`);
+      if (cell){
+        cell.textContent = formatMoney(rowSum);
+        cell.classList.toggle("neg", rowSum < 0);
+        cell.classList.toggle("pos", rowSum >= 0);
+        pulse(cell);
+      }
+    });
+
+    // суммы по дням
+    for (let d=0; d<7; d++){
+      let daySum = 0;
+      for (let r=0; r<ROWS.length; r++) daySum += getSignedValue(r, d);
+
+      const dayCell = document.getElementById("d"+d);
+      dayCell.textContent = formatMoney(daySum);
+      dayCell.classList.toggle("neg", daySum < 0);
+      dayCell.classList.toggle("pos", daySum >= 0);
+      pulse(dayCell);
+
+      week += daySum;
+    }
+
+    const weekCell = document.getElementById("weekTotal");
+    weekCell.textContent = formatMoney(week);
+    weekCell.classList.toggle("neg", week < 0);
+    weekCell.classList.toggle("pos", week >= 0);
+    pulse(weekCell);
+  }
+
+  // черновик (сохранение после обновления)
+  function saveDraft(){
+    const data = getAllInputs().map(i => i.value || "");
+    localStorage.setItem(DRAFT_KEY, JSON.stringify(data));
+  }
+
+  function loadDraft(){
+    const raw = localStorage.getItem(DRAFT_KEY);
+    if (!raw) return;
+    try{
+      const data = JSON.parse(raw);
+      const inputs = getAllInputs();
+      inputs.forEach((inp, idx) => inp.value = data[idx] ?? "");
+    }catch{}
+  }
+
+  function clearDraft(){
+    localStorage.removeItem(DRAFT_KEY);
+  }
+
+  function hasAnyData(){
+    return getAllInputs().some(i => toNumber(i.value) !== 0);
+  }
+
+  // архив
+  function loadArchive(){
+    try{ return JSON.parse(localStorage.getItem(ARCHIVE_KEY) || "[]"); }
+    catch{ return []; }
+  }
+
+  function saveArchive(arr){
+    localStorage.setItem(ARCHIVE_KEY, JSON.stringify(arr));
+  }
+
+  function snapshot(){
+    const inputs = getAllInputs().map(i => toNumber(i.value));
+    const totalText = document.getElementById("weekTotal").textContent;
+    const total = toNumber(totalText);
+    return { id: crypto.randomUUID(), date: new Date().toISOString(), inputs, total };
+  }
+
+  function renderArchive(){
+    const archive = loadArchive();
+    archiveList.innerHTML = "";
+
+    if(!archive.length){
+      archiveEmpty.style.display = "block";
+      return;
+    }
+    archiveEmpty.style.display = "none";
+
+    archive.slice().reverse().forEach(item => {
+      const div = document.createElement("div");
+      div.className = "archive-item";
+
+      const header = document.createElement("div");
+      header.className = "archive-header";
+
+      const meta = document.createElement("span");
+      meta.textContent = "Сохранено: " + new Date(item.date).toLocaleString("ru-RU");
+
+      const del = document.createElement("button");
+      del.className = "delete";
+      del.type = "button";
+      del.textContent = "Удалить";
+      del.addEventListener("click", () => {
+        haptic("light");
+        const next = loadArchive().filter(x => x.id !== item.id);
+        saveArchive(next);
+        renderArchive();
+      });
+
+      header.appendChild(meta);
+      header.appendChild(del);
+
+      const total = document.createElement("div");
+      total.innerHTML = `<span class="pill">Итого: ${formatMoney(item.total)}</span>`;
+
+      div.appendChild(header);
+      div.appendChild(total);
+
+      archiveList.appendChild(div);
+    });
+  }
+
+  function resetTable(){
+    haptic("heavy");
+
+    const inputs = getAllInputs();
+    if (hasAnyData()){
+      const arch = loadArchive();
+      arch.push(snapshot());
+      saveArchive(arch);
+    }
+
+    inputs.forEach(i => i.value = "");
+    clearDraft();
+    recalc();
+    renderArchive();
+  }
+
+  document.getElementById("btnReset").addEventListener("click", resetTable);
+
+  // init
+  buildTable();
+  loadDraft();
+  recalc();
+  renderArchive();
+</script>
+</body>
+</html>
